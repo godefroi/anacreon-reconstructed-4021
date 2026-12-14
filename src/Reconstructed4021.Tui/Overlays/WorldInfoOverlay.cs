@@ -39,6 +39,8 @@ internal sealed class WorldInfoOverlay : IOverlay
     private readonly Empire _viewer;
     private readonly Game _game;
     private readonly Random _random;
+    private readonly bool _keepUnspentIndustryMetals;
+    private readonly bool _keepUnspentProductionMaterials;
     private readonly Action _refresh;
     private readonly Action<string, string> _showInfo;
     private readonly Action<IOverlay> _push;
@@ -64,7 +66,7 @@ internal sealed class WorldInfoOverlay : IOverlay
 
     public bool IsDismissed { get; private set; }
 
-    public WorldInfoOverlay(IEconomicWorld world, Empire viewer, Game game, Random random,
+    public WorldInfoOverlay(IEconomicWorld world, Empire viewer, Game game, Random random, bool keepUnspentIndustryMetals, bool keepUnspentProductionMaterials,
         Action refresh, Action<string, string> showInfo, Action<IOverlay> push, Action<IEconomicWorld> deployFleet, Action<ISectorObject> onGoToMap,
         Action<Planet> pickRedirectDestination, string initialTab = "Close Up")
     {
@@ -72,6 +74,8 @@ internal sealed class WorldInfoOverlay : IOverlay
         _viewer = viewer;
         _game = game;
         _random = random;
+        _keepUnspentIndustryMetals = keepUnspentIndustryMetals;
+        _keepUnspentProductionMaterials = keepUnspentProductionMaterials;
         _refresh = refresh;
         _showInfo = showInfo;
         _push = push;
@@ -328,7 +332,7 @@ internal sealed class WorldInfoOverlay : IOverlay
     {
         if (_productionDirty || _productionCache is null)
         {
-            _productionCache = WorldProductionPreview.Compute(_world, new Random(0));
+            _productionCache = WorldProductionPreview.Compute(_world, new Random(0), _keepUnspentIndustryMetals, _keepUnspentProductionMaterials);
             _productionDirty = false;
         }
 

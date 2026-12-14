@@ -27,7 +27,19 @@ namespace Reconstructed4021.Core.Turns;
 /// explained from sparse autosaves alone (17-year gaps between some). Null (the default, every other
 /// caller/test) means no overhead beyond the null check.
 /// </param>
-public sealed partial class AnnualTickHandler(Random random, Action<string>? techDebugLog = null) : IAnnualTickHandler
+/// <param name="keepUnspentIndustryMetals">
+/// When false (the default, matching v1.31), an industry whose growth is cut short by a metals
+/// shortage consumes the world's entire metal stockpile regardless of how many points it built
+/// (UPDATE.PAS:969-970). When true, it consumes only the cost of the points it built. See
+/// PORT_DESIGN.md, "Industry growth: unspent metals".
+/// </param>
+/// <param name="keepUnspentProductionMaterials">
+/// When false (the default, matching v1.31), a ship or cargo build throttled by one raw material
+/// still charges the materials checked before it for the unthrottled amount (UPDATE.PAS:895-916).
+/// When true, every material is charged from the final amount. See PORT_DESIGN.md, "Production:
+/// unspent materials".
+/// </param>
+public sealed partial class AnnualTickHandler(Random random, Action<string>? techDebugLog = null, bool keepUnspentIndustryMetals = false, bool keepUnspentProductionMaterials = false) : IAnnualTickHandler
 {
     public void RunAnnualTick(Game game)
     {

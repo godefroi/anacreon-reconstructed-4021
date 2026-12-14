@@ -588,7 +588,12 @@ public sealed partial class AnnualTickHandler
                     // Safe from a divide-by-zero on Supply (metalCost=0): that case makes rawNeeded 0
                     // above, so this branch (rawNeeded > Cargo.Metals >= 0) can't be reached for it.
                     consRate = (int)(100 * (world.Cargo.Metals / (double)metalCost));
-                    rawNeeded = world.Cargo.Metals;
+                    // Pascal charges the whole stockpile here, even when the truncated consRate builds
+                    // less (or nothing), so an earlier industry can burn metal a later one could have
+                    // used: a world with only a few metals never grows Mining past Chemical. The fix
+                    // charges only what the points built cost; every NewIndRawN is a multiple of 100,
+                    // so that cost is an exact integer no larger than the stockpile.
+                    rawNeeded = keepUnspentIndustryMetals ? consRate * metalCost / 100 : world.Cargo.Metals;
                     ReportResourceShortfall(world, CargoType.Metals, NewsType.IndustryLacksMetals, reportedShortfalls);
                 }
             } else if (current > optimumLevel) {
@@ -685,7 +690,14 @@ public sealed partial class AnnualTickHandler
     /// RevolutionIndex for a planet (UPDATE.PAS:904's "IF ID.ObjTyp&lt;&gt;Base THEN" guards this
     /// specific ReportPlanetLack call, unlike UpdateIndustry's) — see <see cref="IEconomicWorld.IsPlanet"/>.
     /// </summary>
-    private static int ApplyRawMaterialConstraint(IEconomicWorld world, int production, FrozenDictionary<CargoType, int> rawMaterialCost, HashSet<CargoType> reportedShortfalls)
+    /// <remarks>
+    /// Pascal records each material's charge as it goes and never revisits it, so when a later
+    /// material throttles production, the earlier ones still pay for the unthrottled amount: a
+    /// metal-limited transport build overpays chemicals, a trillum-limited one overpays both.
+    /// With <c>keepUnspentProductionMaterials</c> every material is charged from the final amount,
+    /// the way UpdateDefenses already does (UPDATE.PAS:1340-1345).
+    /// </remarks>
+    private int ApplyRawMaterialConstraint(IEconomicWorld world, int production, FrozenDictionary<CargoType, int> rawMaterialCost, HashSet<CargoType> reportedShortfalls)
     {
         var rawNeeded = new Dictionary<CargoType, int>();
         foreach (var rawMaterial in _rawMaterialCheckOrder) {
@@ -702,6 +714,11 @@ public sealed partial class AnnualTickHandler
                     ReportResourceShortfall(world, rawMaterial, NewsType.LacksRawMaterial, reportedShortfalls);
             }
             rawNeeded[rawMaterial] = needed;
+        }
+
+        if (keepUnspentProductionMaterials) {
+            foreach (var (rawMaterial, costPer100) in rawMaterialCost)
+                rawNeeded[rawMaterial] = ClampResource(production * (costPer100 / 100.0));
         }
 
         foreach (var rawMaterial in _rawMaterialDeductOrder) {

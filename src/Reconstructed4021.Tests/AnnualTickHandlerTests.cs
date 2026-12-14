@@ -675,7 +675,38 @@ public class AnnualTickHandlerMaturationTests
     public async Task MatchesGoldenFile(PascalGroundTruth.MaturationCase c)
     {
         var expected = PascalGroundTruth.GoldenFile.Load("maturation.golden")[c.Name];
+        var (game, planet) = BuildSingleWorldGame(c);
+        var owner = planet.Owner;
+        var handler = new AnnualTickHandler(new FixedRandom(0));
 
+        for (var year = 0; year < PascalGroundTruth.MaturationCase.Years; year++)
+            handler.RunAnnualTick(game);
+
+        var actual = new Dictionary<string, int> {
+            ["pop"] = planet.Population, ["eff"] = planet.Efficiency, ["tech"] = (int)planet.TechLevel, ["revindex"] = planet.RevolutionIndex,
+            ["bio"] = planet.Industry.Bioindustry, ["che"] = planet.Industry.Chemical, ["min"] = planet.Industry.Mining,
+            ["syg"] = planet.Industry.ShipyardGeneral, ["syj"] = planet.Industry.ShipyardJump, ["sys"] = planet.Industry.ShipyardStarship,
+            ["syt"] = planet.Industry.ShipyardTransport, ["sup"] = planet.Industry.Supply, ["tri"] = planet.Industry.TrillumMining,
+            ["fgt"] = planet.Ships.Fighters, ["hkr"] = planet.Ships.HunterKillers, ["jmp"] = planet.Ships.Jumpships,
+            ["jtn"] = planet.Ships.Jumptransports, ["pen"] = planet.Ships.Penetrators, ["ssp"] = planet.Ships.Starships,
+            ["trn"] = planet.Ships.Transports,
+            ["cargomen"] = planet.Cargo.Legions, ["cargonnj"] = planet.Cargo.NinjaLegions, ["cargoamb"] = planet.Cargo.Ambrosia,
+            ["cargoche"] = planet.Cargo.Chemicals, ["cargomet"] = planet.Cargo.Metals,
+            ["cargosup"] = planet.Cargo.Supplies, ["cargotri"] = planet.Cargo.Trillum, ["trillumreserve"] = planet.TrillumReserve,
+            ["lam"] = planet.Defenses.Lams, ["def"] = planet.Defenses.DefenseSatellites, ["gdm"] = planet.Defenses.Gdms,
+            ["ion"] = planet.Defenses.IonCannons,
+            ["ambaddict"] = planet.IsAddictedToAmbrosia ? 1 : 0, ["type"] = (int)planet.Type,
+            // Empire1 is ordinal 0 and Indep is 8.
+            ["owner"] = planet.Owner == owner ? 0 : planet.Owner.IsIndependent ? 8 : -1,
+        };
+        var expectedValues = expected.Where(kv => kv.Key != "case").ToDictionary(kv => kv.Key, kv => int.Parse(kv.Value));
+
+        await Assert.That(actual).IsEquivalentTo(expectedValues);
+    }
+
+    /// <summary>The maturation harness's setup: the world alone, as its own empire's capital, everything researched.</summary>
+    internal static (Game Game, Planet Planet) BuildSingleWorldGame(PascalGroundTruth.MaturationCase c)
+    {
         // Matches the harness's full Technology set, and a capital that is the world itself so
         // UpdateTechLevel has nothing to chase.
         var owner = new Empire { Name = "Test", TechnologyLevel = c.Tech };
@@ -708,31 +739,86 @@ public class AnnualTickHandlerMaturationTests
         game.Galaxy.Planets.Add(planet);
         game.Empires.Add(owner);
         owner.Capital = planet;
-        var handler = new AnnualTickHandler(new FixedRandom(0));
+        return (game, planet);
+    }
+}
 
-        for (var year = 0; year < PascalGroundTruth.MaturationCase.Years; year++)
+/// <summary>
+/// The optional fix for UpdateIndustry's metals shortfall (UPDATE.PAS:969-970), which charges the
+/// whole stockpile even when the truncated build costs less. DolParemYoungWorldNoMetals is the real
+/// stuck world: its mining makes about one metal a year, Chemical (5 metals a point, earlier in the
+/// loop) builds nothing with it but burns it, and Mining never grows; maturation.golden pins that
+/// v1.31 outcome (min=3 after ten years).
+/// </summary>
+public class AnnualTickHandlerUnspentIndustryMetalsTests
+{
+    private static int MiningAfterTenYears(bool keepUnspentIndustryMetals)
+    {
+        var c = PascalGroundTruth.MaturationCases.All.Single(m => m.Name == "DolParemYoungWorldNoMetals");
+        var (game, planet) = AnnualTickHandlerMaturationTests.BuildSingleWorldGame(c);
+        var handler = new AnnualTickHandler(new FixedRandom(0), keepUnspentIndustryMetals: keepUnspentIndustryMetals);
+        for (var year = 0; year < 10; year++)
             handler.RunAnnualTick(game);
+        return planet.Industry.Mining;
+    }
 
-        var actual = new Dictionary<string, int> {
-            ["pop"] = planet.Population, ["eff"] = planet.Efficiency, ["tech"] = (int)planet.TechLevel, ["revindex"] = planet.RevolutionIndex,
-            ["bio"] = planet.Industry.Bioindustry, ["che"] = planet.Industry.Chemical, ["min"] = planet.Industry.Mining,
-            ["syg"] = planet.Industry.ShipyardGeneral, ["syj"] = planet.Industry.ShipyardJump, ["sys"] = planet.Industry.ShipyardStarship,
-            ["syt"] = planet.Industry.ShipyardTransport, ["sup"] = planet.Industry.Supply, ["tri"] = planet.Industry.TrillumMining,
-            ["fgt"] = planet.Ships.Fighters, ["hkr"] = planet.Ships.HunterKillers, ["jmp"] = planet.Ships.Jumpships,
-            ["jtn"] = planet.Ships.Jumptransports, ["pen"] = planet.Ships.Penetrators, ["ssp"] = planet.Ships.Starships,
-            ["trn"] = planet.Ships.Transports,
-            ["cargomen"] = planet.Cargo.Legions, ["cargonnj"] = planet.Cargo.NinjaLegions, ["cargoamb"] = planet.Cargo.Ambrosia,
-            ["cargoche"] = planet.Cargo.Chemicals, ["cargomet"] = planet.Cargo.Metals,
-            ["cargosup"] = planet.Cargo.Supplies, ["cargotri"] = planet.Cargo.Trillum, ["trillumreserve"] = planet.TrillumReserve,
-            ["lam"] = planet.Defenses.Lams, ["def"] = planet.Defenses.DefenseSatellites, ["gdm"] = planet.Defenses.Gdms,
-            ["ion"] = planet.Defenses.IonCannons,
-            ["ambaddict"] = planet.IsAddictedToAmbrosia ? 1 : 0, ["type"] = (int)planet.Type,
-            // Empire1 is ordinal 0 and Indep is 8.
-            ["owner"] = planet.Owner == owner ? 0 : planet.Owner.IsIndependent ? 8 : -1,
+    [Test]
+    public async Task LegacyBehaviorBurnsTheMetalsAndMiningStalls()
+    {
+        await Assert.That(MiningAfterTenYears(keepUnspentIndustryMetals: false)).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task KeepingUnspentMetalsLetsMiningGrow()
+    {
+        await Assert.That(MiningAfterTenYears(keepUnspentIndustryMetals: true)).IsGreaterThan(3);
+    }
+}
+
+/// <summary>
+/// The optional fix for Production's raw-material charge (UPDATE.PAS:895-916): Pascal charges each
+/// material at the production level in force when it was checked, so a transport build throttled by
+/// metals (checked after chemicals) still pays chemicals for the unthrottled amount.
+/// </summary>
+public class AnnualTickHandlerUnspentProductionMaterialsTests
+{
+    // Transport-base shipyard at starship tech: SYT makes fighters (5 che/30 met per 100) and
+    // transports (90 che/600 met per 100). 300 metals covers the fighters but not the transports.
+    // No chemical or trillum industry, so production is the only chemical consumer this tick.
+    private static Planet RunOneTick(bool keepUnspentProductionMaterials)
+    {
+        var owner = new Empire { Name = "Test", TechnologyLevel = TechLevel.Starship };
+        AnnualTickHandlerEmpireTests.ApplyTechnologyBitmask(owner.Technology, PascalGroundTruth.ProductionCases.EverythingResearched);
+        var planet = new Planet {
+            Location = new Coordinate(0, 0),
+            Owner = owner,
+            Class = WorldClass.EarthLike,
+            Type = WorldType.TransportBase,
+            TechLevel = TechLevel.Starship,
+            Efficiency = 100,
+            Population = 2000,
+            Industry = { ShipyardTransport = 100 },
+            Cargo = { Chemicals = 5000, Metals = 300, Trillum = 5000 },
+            TrillumReserve = 5000,
         };
-        var expectedValues = expected.Where(kv => kv.Key != "case").ToDictionary(kv => kv.Key, kv => int.Parse(kv.Value));
+        new AnnualTickHandler(new FixedRandom(0), keepUnspentProductionMaterials: keepUnspentProductionMaterials)
+            .RunProductionPipeline(planet, []);
+        return planet;
+    }
 
-        await Assert.That(actual).IsEquivalentTo(expectedValues);
+    [Test]
+    public async Task ChargesChemicalsOnlyForWhatWasBuilt()
+    {
+        var legacy = RunOneTick(keepUnspentProductionMaterials: false);
+        var fixedRun = RunOneTick(keepUnspentProductionMaterials: true);
+
+        // Same ships either way; only the chemicals charged differ.
+        await Assert.That(fixedRun.Ships.Fighters).IsEqualTo(legacy.Ships.Fighters);
+        await Assert.That(fixedRun.Ships.Transports).IsEqualTo(legacy.Ships.Transports);
+        await Assert.That(legacy.Cargo.Chemicals).IsLessThan(fixedRun.Cargo.Chemicals);
+
+        var chemicalsForBuiltShips = (int)(fixedRun.Ships.Fighters * 0.05) + (int)(fixedRun.Ships.Transports * 0.90);
+        await Assert.That(fixedRun.Cargo.Chemicals).IsEqualTo(5000 - chemicalsForBuiltShips);
     }
 }
 

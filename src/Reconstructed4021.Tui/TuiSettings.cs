@@ -8,7 +8,7 @@ namespace Reconstructed4021.Tui;
 // binds the keys it recognizes. Doesn't mirror TuiSettings.UseLegacyEmpireColors: that flag gates a
 // Terminal.Gui-specific quirk in Tui's own GalaxyView (falling back to an empty ColorScheme attribute
 // map), and this project's BuildEmpireColors has no equivalent legacy path to gate.
-public sealed record TuiSettings(bool UseLegacyOrderResolution = false, bool SmartAutoAttackRetreat = true)
+public sealed record TuiSettings(bool UseLegacyOrderResolution = false, bool SmartAutoAttackRetreat = true, bool KeepUnspentIndustryMetals = true, bool KeepUnspentProductionMaterials = true)
 {
     public static TuiSettings Load(string repoRoot)
     {
