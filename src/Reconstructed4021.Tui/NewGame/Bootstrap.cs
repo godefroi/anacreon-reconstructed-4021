@@ -89,7 +89,7 @@ public static class Bootstrap
         // share this same random, matching Reconstructed4021.Tui's own Program.cs. No tech-debug log
         // file (AnnualTickHandler's techDebugLog param is optional): that's a debug tool tui1 built for
         // its own tech-balance investigation, not something this port's turn loop needs to duplicate.
-        var turnEngine = new TurnEngine(new VisibilityHandler(random), new FleetMovementHandler(random, settings.UseLegacyOrderResolution), new AnnualTickHandler(random));
+        var turnEngine = new TurnEngine(new VisibilityHandler(random), new FleetMovementHandler(random, settings.UseLegacyOrderResolution), new AnnualTickHandler(random, keepUnspentIndustryMetals: settings.KeepUnspentIndustryMetals, keepUnspentProductionMaterials: settings.KeepUnspentProductionMaterials));
 
         NewGameContext? context = null;
         IScreen MakeTitleScreen() => new TitleScreen(context!);

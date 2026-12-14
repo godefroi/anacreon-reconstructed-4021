@@ -74,6 +74,35 @@ planets and starbases) and `ApplyRawMaterialConstraint`/`Production` (planets on
 `IEconomicWorld.IsPlanet` — `UPDATE.PAS:904`'s guard on that specific call site) — so the same
 resource type only bumps `RevolutionIndex` once per world per tick, matching Pascal exactly.
 
+## Industry growth: unspent metals
+
+When an industry can't afford its full growth, `UpdateIndustry` (`UPDATE.PAS:969-970`) truncates the
+build to what the metals pay for but then charges the whole stockpile. Industries are processed in
+`IndusTypes` order, and Chemical (5 metals a point) comes before Mining (1 a point), so a world with
+only a few metals spends them on a Chemical build of 0 and Mining never grows. A young world with
+little mining and no metal deliveries stays stuck indefinitely (`DolParemYoungWorldNoMetals` in
+`MaturationCases`: Mining 3 for ten years). v2's source has the same code.
+
+`AnnualTickHandler`'s `keepUnspentIndustryMetals` charges only the cost of the points actually built.
+The shortfall news and its revolution point still fire. Core defaults to v1.31's behavior so the
+ground-truth tests compare against Pascal unchanged; the Tui reads `KeepUnspentIndustryMetals` from
+`appsettings.json` and defaults it to on. `WorldProductionPreview.Compute` takes the same flag, since
+a preview that disagrees with the real tick is worse than none.
+
+## Production: unspent materials
+
+`Production` (`UPDATE.PAS:895-916`) checks a build's materials in order (ambrosia, chemicals, metals,
+supplies, trillum), throttling the build when one runs short, but records each material's charge at
+the level in force when that material was checked and never revisits it. A transport build cut
+short by metals still pays chemicals for the unthrottled amount; one cut short by trillum overpays
+both chemicals and metals. `UpdateDefenses` avoids this with a second loop that charges from the
+final build (`UPDATE.PAS:1340-1345`), and the port's defenses code does the same.
+
+`AnnualTickHandler`'s `keepUnspentProductionMaterials` charges every material from the final amount.
+It is a separate setting from `keepUnspentIndustryMetals`, with the same defaults and plumbing:
+v1.31 behavior in Core, on in the Tui (`KeepUnspentProductionMaterials`). Ninjas still don't pay
+their ambrosia (the deduction loop starts at chemicals), with or without it.
+
 ## Revolution index: two different mutation patterns, on purpose
 
 `Empire.TotalRevolutionIndex` is genuine stored state, updated two different ways that never run

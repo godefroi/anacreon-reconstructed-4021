@@ -41,7 +41,9 @@ public static class WorldProductionPreview
         int ProjectedTrillumReserve,
         IReadOnlySet<CargoType> ShortThisTick);
 
-    public static Result Compute(IEconomicWorld world, Random random)
+    /// <param name="keepUnspentIndustryMetals">Must match the turn engine's own AnnualTickHandler setting, or the preview projects a different outcome than the real tick.</param>
+    /// <param name="keepUnspentProductionMaterials">Same, for the AnnualTickHandler setting of that name.</param>
+    public static Result Compute(IEconomicWorld world, Random random, bool keepUnspentIndustryMetals = false, bool keepUnspentProductionMaterials = false)
     {
         var distribution = AnnualTickHandler.GetIndustrialDistribution(world);
         var atip = AnnualTickHandler.TotalProd(world.Population, world.TechLevel);
@@ -58,7 +60,7 @@ public static class WorldProductionPreview
 
         var clone = CloneWorld(world, scratchOwner);
         var shortfalls = new HashSet<CargoType>();
-        new AnnualTickHandler(random).RunProductionPipeline(clone, shortfalls);
+        new AnnualTickHandler(random, keepUnspentIndustryMetals: keepUnspentIndustryMetals, keepUnspentProductionMaterials: keepUnspentProductionMaterials).RunProductionPipeline(clone, shortfalls);
 
         return new Result(distribution, optimalIndustry, clone.Industry, clone.Ships, clone.Cargo, clone.TrillumReserve, shortfalls);
     }

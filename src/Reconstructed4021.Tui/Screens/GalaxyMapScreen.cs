@@ -438,7 +438,7 @@ internal sealed class GalaxyMapScreen : IScreen
     {
         if (obj is IEconomicWorld ownWorld && ReferenceEquals(ownWorld.Owner, _player))
         {
-            _overlays.Add(new WorldInfoOverlay(ownWorld, _player, _game, _context.Random, Refresh, ShowInfo, _overlays.Add, DeployFleet, GoToMapFromExamine, PickRedirectDestination, initialTab));
+            _overlays.Add(new WorldInfoOverlay(ownWorld, _player, _game, _context.Random, _context.Settings.KeepUnspentIndustryMetals, _context.Settings.KeepUnspentProductionMaterials, Refresh, ShowInfo, _overlays.Add, DeployFleet, GoToMapFromExamine, PickRedirectDestination, initialTab));
             return;
         }
 
@@ -507,7 +507,7 @@ internal sealed class GalaxyMapScreen : IScreen
     {
         if (_objectsByLocation.TryGetValue(_cursor, out var obj) && obj is IEconomicWorld world && ReferenceEquals(world.Owner, _player))
         {
-            _overlays.Add(new WorldInfoOverlay(world, _player, _game, _context.Random, Refresh, ShowInfo, _overlays.Add, DeployFleet, GoToMapFromExamine, PickRedirectDestination, tab));
+            _overlays.Add(new WorldInfoOverlay(world, _player, _game, _context.Random, _context.Settings.KeepUnspentIndustryMetals, _context.Settings.KeepUnspentProductionMaterials, Refresh, ShowInfo, _overlays.Add, DeployFleet, GoToMapFromExamine, PickRedirectDestination, tab));
             return;
         }
 
